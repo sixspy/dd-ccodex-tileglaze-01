@@ -1,0 +1,151 @@
+{
+  "users": [
+    {
+      "username": "glaze01",
+      "password": "glaze01",
+      "role": "operator",
+      "display_name": "淋釉甲班"
+    },
+    {
+      "username": "kiln01",
+      "password": "kiln01",
+      "role": "lead",
+      "display_name": "窑操班长"
+    },
+    {
+      "username": "view01",
+      "password": "view01",
+      "role": "viewer",
+      "display_name": "只读质检"
+    }
+  ],
+  "rows": [
+    {
+      "table": "glaze_runs",
+      "data": {
+        "run_no": "TG-2026-1204-01",
+        "car_no": "K-08",
+        "glaze_code": "GZ-Amber-12",
+        "viscosity_cp": 42.5,
+        "wet_g": 1280.0,
+        "reclaim_g": 95.0,
+        "status": "kiln_in",
+        "trial_flag": 0,
+        "spray_booth": "SP-02",
+        "kiln_zone": "Z2",
+        "note": "种子批次",
+        "created_at": "2026-12-04T06:00:00+00:00",
+        "updated_at": "2026-12-04T08:00:00+00:00"
+      }
+    },
+    {
+      "table": "glaze_runs",
+      "data": {
+        "run_no": "TG-2026-1204-02",
+        "car_no": "K-11",
+        "glaze_code": "GZ-Jade-07",
+        "viscosity_cp": 38.0,
+        "wet_g": 1150.0,
+        "status": "spraying",
+        "trial_flag": 1,
+        "spray_booth": "SP-01",
+        "created_at": "2026-12-04T07:00:00+00:00",
+        "updated_at": "2026-12-04T07:30:00+00:00"
+      }
+    },
+    {
+      "table": "kiln_cars",
+      "data": {
+        "car_no": "K-08",
+        "cleaned": 1,
+        "pressure_ok": 1,
+        "load_status": "loaded",
+        "sweep_note": "班前清扫完成",
+        "updated_at": "2026-12-04T05:30:00+00:00"
+      }
+    },
+    {
+      "table": "kiln_cars",
+      "data": {
+        "car_no": "K-11",
+        "cleaned": 0,
+        "pressure_ok": 1,
+        "load_status": "idle",
+        "updated_at": "2026-12-04T04:00:00+00:00"
+      }
+    },
+    {
+      "table": "spray_booths",
+      "data": {
+        "booth_code": "SP-01",
+        "gun_centered": 1,
+        "holder": "glaze01"
+      }
+    },
+    {
+      "table": "spray_booths",
+      "data": {
+        "booth_code": "SP-02",
+        "gun_centered": 1,
+        "holder": ""
+      }
+    },
+    {
+      "table": "delta_e_samples",
+      "data": {
+        "sample_no": "DE-TG-01",
+        "run_id": 1,
+        "returned": 1,
+        "de_value": 0.8,
+        "prefill_blocked": 0
+      }
+    },
+    {
+      "table": "reclaim_batches",
+      "data": {
+        "batch_no": "RC-TG-01",
+        "run_id": 1,
+        "reclaim_g": 95.0,
+        "wet_g": 1280.0,
+        "aligned": 1,
+        "pail_no": "PAIL-L1-09",
+        "line_code": "L1"
+      }
+    },
+    {
+      "table": "stamp_rows",
+      "data": {
+        "run_id": 1,
+        "viscosity_ok": 1,
+        "delta_ok": 1,
+        "stamped": 1
+      }
+    },
+    {
+      "table": "run_events",
+      "data": {
+        "run_id": 1,
+        "event_type": "kiln_enter",
+        "detail": "窑车K-08进Z2段",
+        "created_at": "2026-12-04T08:00:00+00:00"
+      }
+    }
+  ],
+  "cuts": [
+    "釉浆粘度未达禁开淋釉",
+    "色差样未回禁盖窑后合格",
+    "喷枪未对中禁记湿釉克重",
+    "窑车结批后禁改釉方点",
+    "克重秤空读禁用估算顶替",
+    "窑压反馈断禁开升温段",
+    "同窑车双路抢装车",
+    "试样砖被调度标成可售批次",
+    "出窑缺粘度加色差双戳",
+    "错釉须整车退回或影子扣留择一",
+    "合格未盖前色差栏禁预填",
+    "釉桶号跨线错挂致错源",
+    "双请求抢喷釉位",
+    "淋釉克重与回收釉须同笔对齐",
+    "窑车未清扫禁装下一车"
+  ]
+}

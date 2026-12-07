@@ -1,0 +1,157 @@
+:root {
+  --bg-deep: #0d1a12;
+  --bg-panel: #13261c;
+  --bg-row: #1a3324;
+  --fg: #e2f5e8;
+  --fg-dim: #8fb89a;
+  --accent: #3ecf6a;
+  --accent-dim: #2a8f4a;
+  --warn: #e8c547;
+  --danger: #e85d5d;
+  --border: #2d5a3d;
+}
+* { box-sizing: border-box; }
+.kiln-body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: radial-gradient(ellipse at top, #1a3d28 0%, var(--bg-deep) 55%);
+  color: var(--fg);
+}
+.app-shell { display: flex; flex-direction: column; min-height: 100vh; }
+.top-bar {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(90deg, #0f2218, #163024);
+}
+.top-bar h1 { margin: 0; font-size: 1.35rem; letter-spacing: 0.06em; color: var(--accent); }
+.top-bar .meta { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--fg-dim); }
+.nav-tabs {
+  display: flex; flex-wrap: wrap; gap: 0.35rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+.nav-tabs button {
+  background: var(--bg-row);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.45rem 0.9rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.nav-tabs button.active {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: #fff;
+}
+.main-pad { flex: 1; padding: 1rem 1.5rem 2rem; }
+.mes-filter-bar {
+  display: flex; flex-wrap: wrap; gap: 0.75rem;
+  align-items: flex-end;
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  background: var(--bg-panel);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.mes-filter-bar label {
+  display: flex; flex-direction: column;
+  font-size: 0.8rem; color: var(--fg-dim); gap: 0.25rem;
+}
+.mes-filter-bar input, .mes-filter-bar select {
+  padding: 0.35rem 0.5rem;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-deep);
+  color: var(--fg);
+  min-width: 8rem;
+}
+.mes-filter-bar button {
+  padding: 0.45rem 1rem;
+  background: var(--accent);
+  color: #0a1a10;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.mes-table-wrap {
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+table.mes-data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+table.mes-data th {
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  background: #1e4030;
+  color: var(--accent);
+  border-bottom: 2px solid var(--accent-dim);
+  cursor: pointer;
+  user-select: none;
+}
+table.mes-data td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+table.mes-data tr.data-row { cursor: pointer; }
+table.mes-data tr.data-row:hover { background: var(--bg-row); }
+table.mes-data tr.expanded-row td {
+  background: #0f1f16;
+  padding: 0;
+}
+.detail-panel {
+  padding: 1rem 1.25rem;
+  border-left: 3px solid var(--accent);
+}
+.detail-panel h3 { margin: 0 0 0.75rem; font-size: 1rem; color: var(--accent); }
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.5rem 1rem;
+  font-size: 0.85rem;
+}
+.status-pill {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: var(--bg-row);
+  border: 1px solid var(--border);
+}
+.status-pill.kiln_in { border-color: var(--warn); color: var(--warn); }
+.status-pill.qc_pass { border-color: var(--accent); color: var(--accent); }
+.login-card {
+  max-width: 24rem;
+  margin: 4rem auto;
+  padding: 1.5rem;
+  background: var(--bg-panel);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.login-card input {
+  width: 100%;
+  margin: 0.35rem 0 0.75rem;
+  padding: 0.45rem;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-deep);
+  color: var(--fg);
+}
+.login-card button {
+  width: 100%;
+  padding: 0.55rem;
+  background: var(--accent);
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.err { color: var(--danger); font-size: 0.85rem; margin-top: 0.5rem; }
