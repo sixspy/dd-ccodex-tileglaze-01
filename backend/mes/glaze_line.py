@@ -1,11 +1,21 @@
 """淋釉线批次 · MES 主表数据源。"""
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any
 
+from backend.bootstrap.db import write_connect
+from backend.mes.mes_validators import VISC_MIN_CP
+
 STATUSES = ("draft", "spraying", "kiln_wait", "kiln_in", "kiln_out", "qc_pass", "qc_hold", "closed")
+
+SHADOW_KIND = "visc_hold"
+
+
+class ViscosityRuleError(Exception):
+    """杯读未达开淋阈值（< VISC_MIN_CP）。"""
 
 
 def _now() -> str:
@@ -114,6 +124,173 @@ def update_run(conn: sqlite3.Connection, run_id: int, **fields: Any) -> dict[str
 def status_summary(conn: sqlite3.Connection) -> dict[str, int]:
     cur = conn.execute("SELECT status, COUNT(*) FROM glaze_runs GROUP BY status")
     return {row[0]: row[1] for row in cur.fetchall()}
+
+
+# ---------------------------------------------------------------------------
+# tileglaze-01 · 釉浆粘度未达禁开淋（乙写法：影子扣留 → 原子升正）
+#
+# 正确性口径（不得与甲写法混用）：
+#   - 低杯读（< VISC_MIN_CP）只许进影子扣留匣 shadow_bins(kind='visc_hold',
+#     promoted=0)，正式开淋行零增、glaze_runs 不前进到 spraying；
+#   - 杯读补齐（>= VISC_MIN_CP）后才原子升正：同一事务内把影子行 promoted=1、
+#     glaze_runs 置 spraying 并落 glaze_open 事件；
+#   - 灯色 open_lamp 只由「正式行是否已升正且当前杯读达标」决定，
+#     仅有影子扣留记录不得亮绿灯。
+# ---------------------------------------------------------------------------
+
+def _read_cup_ok(viscosity_cp: float | None) -> bool:
+    return viscosity_cp is not None and float(viscosity_cp) >= VISC_MIN_CP
+
+
+class _Tx:
+    """显式事务上下文：在线程局部写连接上手动 BEGIN/COMMIT。"""
+
+    def __init__(self):
+        self.conn = write_connect()
+
+    def __enter__(self):
+        self.conn.execute("BEGIN")
+        return self.conn
+
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is None:
+            self.conn.commit()
+        else:
+            self.conn.rollback()
+        return False
+
+
+def open_lamp_for(run: dict[str, Any]) -> str:
+    """淋釉批次开淋灯色：green 可淋 / grey 灰（薄皮不刮掉，开淋阀保持灰）。"""
+    if run.get("status") == "spraying" and _read_cup_ok(run.get("viscosity_cp")):
+        return "green"
+    return "grey"
+
+
+def _active_shadow(conn: sqlite3.Connection, run_id: int) -> sqlite3.Row | None:
+    return conn.execute(
+        "SELECT * FROM shadow_bins WHERE kind=? AND payload LIKE ? AND promoted=0"
+        " ORDER BY id DESC LIMIT 1",
+        (SHADOW_KIND, f'%"run_id": {run_id}%'),
+    ).fetchone()
+
+
+def open_glaze_tx(
+    conn: sqlite3.Connection, run_id: int, viscosity_cp: float, operator: str
+) -> dict[str, Any]:
+    """甲写法：开淋落账与杯读同库事务，杯读不够则整笔失败、正式行零增。
+
+    与乙写法（影子扣留 request_open_glaze）口径互斥，不混用：
+    本函数低杯读直接抛 ViscosityRuleError，事务回滚，不留任何痕迹。
+    """
+    get_run(conn, run_id)
+    if not _read_cup_ok(viscosity_cp):
+        raise ViscosityRuleError(
+            f"杯读{viscosity_cp}cP 低于开淋阈{VISC_MIN_CP}，整笔开淋失败（正式行零增）"
+        )
+    with _Tx():
+        conn.execute(
+            "UPDATE glaze_runs SET viscosity_cp=?, status='spraying', updated_at=? WHERE id=?",
+            (float(viscosity_cp), _now(), run_id),
+        )
+        conn.execute(
+            "INSERT INTO run_events(run_id, event_type, detail, created_at) VALUES (?,?,?,?)",
+            (
+                run_id,
+                "glaze_open",
+                f"正式开淋：杯读{viscosity_cp}cP 达标（阈{VISC_MIN_CP}），操作员{operator}",
+                _now(),
+            ),
+        )
+    return {"ok": True, "held": False, "promoted": True, "run": get_run(conn, run_id)}
+
+
+def request_open_glaze(
+    conn: sqlite3.Connection, run_id: int, viscosity_cp: float, operator: str
+) -> dict[str, Any]:
+    """乙写法：学徒扳开淋扳手。低杯读进影子匣冻住；达标则直接同笔正式开淋。"""
+    run = get_run(conn, run_id)
+    payload = json.dumps(
+        {
+            "run_id": run_id,
+            "run_no": run["run_no"],
+            "viscosity_cp": float(viscosity_cp),
+            "operator": operator,
+            "at": _now(),
+        },
+        ensure_ascii=False,
+    )
+
+    if not _read_cup_ok(viscosity_cp):
+        # 乙口径：低杯读只许进影子扣留匣，正式行零增
+        with _Tx():
+            conn.execute(
+                "INSERT INTO shadow_bins(kind, payload, promoted) VALUES (?,?,0)",
+                (SHADOW_KIND, payload),
+            )
+        return {
+            "ok": True,
+            "held": True,
+            "promoted": False,
+            "run": get_run(conn, run_id),
+            "reason": "visc_low_shadow_hold",
+        }
+
+    # 达标：杯读与开淋落账同笔事务提交（原子）
+    return _promote_locked(conn, run_id, float(viscosity_cp), operator)
+
+
+def promote_glaze(
+    conn: sqlite3.Connection, run_id: int, viscosity_cp: float, operator: str
+) -> dict[str, Any]:
+    """杯读补齐后把冻住的影子行原子升正；仍不达标则拒绝并继续冻住。"""
+    get_run(conn, run_id)  # 不存在抛 KeyError
+    if not _read_cup_ok(viscosity_cp):
+        raise ViscosityRuleError(
+            f"杯读{viscosity_cp}cP 仍低于开淋阈{VISC_MIN_CP}，影子行继续冻住"
+        )
+    shadow = _active_shadow(conn, run_id)
+    if shadow is None:
+        raise ViscosityRuleError("无冻住的影子扣留记录，不能升正")
+    return _promote_locked(conn, run_id, float(viscosity_cp), operator, shadow_id=shadow["id"])
+
+
+def _promote_locked(
+    conn: sqlite3.Connection,
+    run_id: int,
+    viscosity_cp: float,
+    operator: str,
+    shadow_id: int | None = None,
+) -> dict[str, Any]:
+    """单事务原子升正：影子行 promoted=1 + 批次 spraying + glaze_open 事件。"""
+    with _Tx():  # 显式 BEGIN ... COMMIT，任一语句失败整体回滚
+        if shadow_id is None:
+            row = _active_shadow(conn, run_id)
+            shadow_id = row["id"] if row else None
+        if shadow_id is not None:
+            conn.execute(
+                "UPDATE shadow_bins SET promoted=1 WHERE id=? AND kind=?",
+                (shadow_id, SHADOW_KIND),
+            )
+        conn.execute(
+            "UPDATE glaze_runs SET viscosity_cp=?, status='spraying', updated_at=? WHERE id=?",
+            (viscosity_cp, _now(), run_id),
+        )
+        conn.execute(
+            "INSERT INTO run_events(run_id, event_type, detail, created_at) VALUES (?,?,?,?)",
+            (
+                run_id,
+                "glaze_open",
+                f"正式开淋：杯读{viscosity_cp}cP 达标（阈{VISC_MIN_CP}），操作员{operator}",
+                _now(),
+            ),
+        )
+    return {
+        "ok": True,
+        "held": False,
+        "promoted": True,
+        "run": get_run(conn, run_id),
+    }
 
 
 def sort_key_for(field: str) -> str:

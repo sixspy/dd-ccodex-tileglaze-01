@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from backend.bootstrap.db import bootstrap, table_counts
 from backend.bootstrap import operators
@@ -39,6 +39,8 @@ from backend.mes.cut_hooks import pail_line_stub
 from backend.mes.cut_hooks import booth_race_stub
 from backend.mes.cut_hooks import wet_align_stub
 from backend.mes.cut_hooks import clean_next_stub
+from backend.mes.glaze_line import ViscosityRuleError
+from backend.mes.mutex_lane import BoothBusyError
 
 ROOT = Path(__file__).resolve().parent
 FRONTEND = ROOT / "frontend"
@@ -81,6 +83,105 @@ def _user(authorization: str | None = None, x_token: str | None = None, write: b
 @app.exception_handler(RuleError)
 async def _rule(_: Request, exc: RuleError):
     return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+
+@app.exception_handler(ViscosityRuleError)
+async def _visc(_: Request, exc: ViscosityRuleError):
+    return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+
+@app.exception_handler(BoothBusyError)
+async def _booth_busy(_: Request, exc: BoothBusyError):
+    return JSONResponse({"ok": False, "error": str(exc)}, status_code=409)
+
+
+class OpenGlazeBody(BaseModel):
+    viscosity_cp: float
+    operator: str
+
+
+class ClaimBoothBody(BaseModel):
+    operator: str
+
+
+@app.post("/api/mes/runs/{run_id}/open")
+def api_open_glaze(
+    run_id: int,
+    body: OpenGlazeBody,
+    authorization: str | None = Header(default=None),
+    x_token: str | None = Header(default=None),
+):
+    """学徒扳开淋扳手（乙写法：低杯读进影子扣留匣，达标同笔正式开淋）。"""
+    _user(authorization, x_token, write=True)
+    try:
+        return glaze_line.request_open_glaze(
+            conn(), run_id, body.viscosity_cp, body.operator
+        )
+    except KeyError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@app.post("/api/mes/runs/{run_id}/open_tx")
+def api_open_glaze_tx(
+    run_id: int,
+    body: OpenGlazeBody,
+    authorization: str | None = Header(default=None),
+    x_token: str | None = Header(default=None),
+):
+    """甲写法：杯读与开淋落账同库事务，杯读不够整笔失败、正式行零增。"""
+    _user(authorization, x_token, write=True)
+    try:
+        return glaze_line.open_glaze_tx(
+            conn(), run_id, body.viscosity_cp, body.operator
+        )
+    except KeyError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@app.post("/api/mes/runs/{run_id}/promote")
+def api_promote_glaze(
+    run_id: int,
+    body: OpenGlazeBody,
+    authorization: str | None = Header(default=None),
+    x_token: str | None = Header(default=None),
+):
+    """杯读补齐后把冻住的影子行原子升正。"""
+    _user(authorization, x_token, write=True)
+    try:
+        return glaze_line.promote_glaze(
+            conn(), run_id, body.viscosity_cp, body.operator
+        )
+    except KeyError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@app.post("/api/mes/booths/{booth}/claim")
+def api_claim_booth(
+    booth: str,
+    body: ClaimBoothBody,
+    authorization: str | None = Header(default=None),
+    x_token: str | None = Header(default=None),
+):
+    """互斥占用喷釉位：双请求对打恰一胜一负（409）。"""
+    _user(authorization, x_token, write=True)
+    try:
+        return mutex_lane.claim_booth(conn(), booth, body.operator)
+    except KeyError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@app.post("/api/mes/booths/{booth}/release")
+def api_release_booth(
+    booth: str,
+    body: ClaimBoothBody,
+    authorization: str | None = Header(default=None),
+    x_token: str | None = Header(default=None),
+):
+    _user(authorization, x_token, write=True)
+    try:
+        return mutex_lane.release_booth(conn(), booth, body.operator)
+    except KeyError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 class LoginBody(BaseModel):

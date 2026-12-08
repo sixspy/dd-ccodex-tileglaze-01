@@ -64,6 +64,9 @@ const MesRunsView = {
       };
       return m[s] || s;
     },
+    lampLabel(l) {
+      return l === "green" ? "可淋" : "灰阀";
+    },
   },
   template: `
   <section>
@@ -84,6 +87,7 @@ const MesRunsView = {
             <th @click="setSort('run_no')">批次号</th>
             <th @click="setSort('car_no')">窑车</th>
             <th @click="setSort('status')">状态</th>
+            <th>开淋灯</th>
             <th @click="setSort('viscosity_cp')">粘度cP</th>
             <th @click="setSort('wet_g')">湿釉g</th>
             <th>釉号</th>
@@ -96,13 +100,18 @@ const MesRunsView = {
               <td>{{ row.run_no }}</td>
               <td>{{ row.car_no }}</td>
               <td><span class="status-pill" :class="row.status">{{ statusLabel(row.status) }}</span></td>
+              <td>
+                <span class="open-lamp" :class="row.open_lamp">
+                  <span class="dot"></span>{{ lampLabel(row.open_lamp) }}
+                </span>
+              </td>
               <td>{{ row.viscosity_cp }}</td>
               <td>{{ row.wet_g }}</td>
               <td>{{ row.glaze_code }}</td>
               <td>{{ row.created_at && row.created_at.slice(0,19) }}</td>
             </tr>
             <tr v-if="expandedId === row.id" class="expanded-row">
-              <td colspan="7">
+              <td colspan="8">
                 <div class="detail-panel" v-if="detail && detail.run">
                   <h3>批次明细 · {{ detail.run.run_no }}</h3>
                   <div class="detail-grid">

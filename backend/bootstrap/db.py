@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -122,10 +123,42 @@ SCHEMA = [
 
 def connect() -> sqlite3.Connection:
     DATA.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    # isolation_level=None：关闭 Python 层隐式事务，改由代码显式
+    # BEGIN IMMEDIATE / COMMIT 控制，保证并发抢占的原子性
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, isolation_level=None)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=5000")
     return conn
+
+
+_write_local = threading.local()
+
+
+def write_connect() -> sqlite3.Connection:
+    """供写事务使用的线程局部独立连接（与只读请求连接分离）。
+
+    每个线程一条写连接，并发请求各自 BEGIN IMMEDIATE，由 SQLite 文件锁
+    在连接间仲裁，避免多线程在同一连接上嵌套/串扰事务。
+    缓存按 DB_PATH 校验：库路径变更（如测试换临时库）即重连。
+    """
+    conn = getattr(_write_local, "conn", None)
+    conn_path = getattr(_write_local, "path", None)
+    if conn is None or conn_path != str(DB_PATH):
+        if conn is not None:
+            conn.close()
+        conn = connect()
+        _write_local.conn = conn
+        _write_local.path = str(DB_PATH)
+    return conn
+
+
+def reset_write_conn() -> None:
+    conn = getattr(_write_local, "conn", None)
+    if conn is not None:
+        conn.close()
+    _write_local.conn = None
+    _write_local.path = None
 
 
 def bootstrap() -> sqlite3.Connection:

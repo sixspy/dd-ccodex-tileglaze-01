@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from backend.mes.glaze_line import open_lamp_for
+
 STATUS_ZH = {
     "draft": "草稿",
     "spraying": "淋釉中",
@@ -24,6 +26,7 @@ def status_label(code: str | None) -> str:
 def format_run_row(row: dict[str, Any]) -> dict[str, Any]:
     out = dict(row)
     out["status_label"] = status_label(row.get("status"))
+    out["open_lamp"] = open_lamp_for(row)
     if row.get("trial_flag"):
         out["batch_kind"] = "试样"
     else:

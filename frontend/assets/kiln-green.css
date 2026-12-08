@@ -155,3 +155,29 @@ table.mes-data tr.expanded-row td {
   cursor: pointer;
 }
 .err { color: var(--danger); font-size: 0.85rem; margin-top: 0.5rem; }
+
+/* 开淋灯色：薄皮不刮掉，开淋阀保持灰；仅正式升正且杯读达标才绿 */
+.open-lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+}
+.open-lamp .dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  display: inline-block;
+}
+.open-lamp.green .dot {
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+.open-lamp.grey .dot {
+  background: #6b7f70;
+  box-shadow: none;
+}
+.open-lamp.grey { color: var(--fg-dim); }
+.open-lamp.green { color: var(--accent); }
+.booth-busy { color: var(--warn); }
+.booth-free { color: var(--fg-dim); }
